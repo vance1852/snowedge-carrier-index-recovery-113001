@@ -1,0 +1,106 @@
+{
+  "ring": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "stationOffset": {
+    "top": 0,
+    "bottom": 2
+  },
+  "chairs": {
+    "A": 2,
+    "B": 3,
+    "C": 2,
+    "D": 2
+  },
+  "epochs": {
+    "2": {
+      "offsetChoices": [
+        0,
+        1
+      ]
+    }
+  },
+  "reserve": [
+    {
+      "load": "box-1",
+      "carrier": "C",
+      "slots": 2,
+      "awaitUnload": true
+    }
+  ],
+  "orders": [
+    {
+      "load": "box-2",
+      "slots": 2,
+      "station": "top",
+      "by": 11
+    },
+    {
+      "load": "box-3",
+      "slots": 1,
+      "station": "bottom",
+      "by": 11
+    }
+  ],
+  "events": [
+    {
+      "device": "top",
+      "kind": "step",
+      "epoch": 2,
+      "step": 1,
+      "at": 8
+    },
+    {
+      "device": "bottom",
+      "kind": "occupancy",
+      "epoch": 2,
+      "step": 1,
+      "used": [
+        0,
+        1
+      ],
+      "at": 8
+    },
+    {
+      "device": "bottom",
+      "kind": "tag",
+      "epoch": 1,
+      "step": 1,
+      "carrier": "D",
+      "at": 6,
+      "received": 9
+    },
+    {
+      "device": "top",
+      "kind": "tag",
+      "epoch": 2,
+      "step": 1,
+      "carrier": "C",
+      "at": 8,
+      "received": 10
+    },
+    {
+      "device": "top",
+      "kind": "unload",
+      "carrier": "C",
+      "load": "box-1",
+      "at": 11
+    }
+  ],
+  "offers": [
+    {
+      "station": "top",
+      "kind": "scan",
+      "cost": 1
+    },
+    {
+      "station": "bottom",
+      "kind": "home",
+      "cost": 2
+    }
+  ],
+  "budget": 2
+}
