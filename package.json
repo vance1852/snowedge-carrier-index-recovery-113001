@@ -1,0 +1,16 @@
+{
+  "name": "chairlift-dispatch-sim",
+  "version": "1.0.0",
+  "description": "景区培训台循环吊椅桌面模拟：设备接入与发运校核（不连接真实索道）",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/demo.mjs",
+    "cli": "node src/cli.mjs",
+    "web": "node src/webserver.mjs"
+  }
+}

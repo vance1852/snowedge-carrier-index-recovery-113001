@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>循环吊椅发运校核台（桌面模拟）</title>
+<style>
+  :root {
+    --bg: #0f1419; --panel: #171e26; --line: #2a3542; --fg: #d7e0ea;
+    --muted: #8aa0b4; --accent: #4ea1ff; --ok: #57c98f; --warn: #e8b34b; --bad: #ef6f6f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--fg); }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex;
+    align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h2 { font-size: 13px; margin: 0 0 10px; color: var(--muted); font-weight: 600;
+    letter-spacing: .08em; text-transform: uppercase; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .station { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .station h3 { margin: 0 0 6px; font-size: 14px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
+  .chip.multi { border-color: var(--warn); color: var(--warn); }
+  .chip.single { border-color: var(--ok); color: var(--ok); }
+  .kv { color: var(--muted); font-size: 12px; }
+  .kv b { color: var(--fg); font-weight: 600; }
+  button { background: #1d2835; color: var(--fg); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #08111d; font-weight: 600; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  input, select { background: #0d131a; border: 1px solid var(--line); color: var(--fg);
+    border-radius: 7px; padding: 7px 9px; font-size: 13px; min-width: 0; }
+  input { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  .status { font-size: 12px; padding: 1px 8px; border-radius: 999px; }
+  .status.in-transit { background: #243140; color: var(--accent); }
+  .status.late { background: #3a2f17; color: var(--warn); }
+  .status.delivered { background: #173325; color: var(--ok); }
+  .status.open { background: #243140; color: var(--accent); }
+  .status.fulfilled { background: #173325; color: var(--ok); }
+  .status.cancelled { background: #332020; color: var(--bad); }
+  #log { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted);
+    max-height: 180px; overflow: auto; white-space: pre-wrap; }
+  #toast { position: fixed; right: 18px; bottom: 18px; max-width: 420px; display: grid; gap: 8px; }
+  .toast { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+  .toast.err { border-color: var(--bad); color: var(--bad); }
+  .toast.ok { border-color: var(--ok); color: var(--ok); }
+  .full { grid-column: 1 / -1; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 3px; }
+  .field { flex: 1; min-width: 90px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>循环吊椅发运校核台</h1>
+  <span class="meta">桌面模拟 · 仅回环通信 · 不连接真实索道</span>
+  <span class="meta" id="clock"></span>
+</header>
+<main>
+  <section class="panel">
+    <h2>环与站点（候选椅 / 保守名额 / 收发窗口）</h2>
+    <div class="grid2" id="stations"></div>
+    <p class="kv" style="margin-top:10px">
+      真值仅用于教学对照，校核引擎只能读取经回环传输的设备记录。
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>运行员动作</h2>
+    <div class="row">
+      <button class="primary" data-act='{"type":"tick","args":{"n":1}}'>推进 1 拍</button>
+      <button data-act='{"type":"tick","args":{"n":4}}'>推进一圈</button>
+      <button data-act='{"type":"pause"}'>暂停电机</button>
+      <button data-act='{"type":"restart","args":{"backstep":true}}'>重启（回退一步）</button>
+    </div>
+    <div class="row">
+      <div class="field"><label>站点</label><select id="station"></select></div>
+      <button data-act="scan">扫描下一吊椅</button>
+      <button data-act="scan-occlude">扫描（强制遮挡）</button>
+      <button data-act="home">原点校核</button>
+    </div>
+    <div class="row">
+      <div class="field"><label>货物号</label><input id="load" placeholder="box-9"></div>
+      <div class="field"><label>座位数</label><input id="slots" type="number" value="1" min="1"></div>
+      <div class="field"><label>预约号（可选）</label><input id="orderId" placeholder="order-1"></div>
+      <button class="primary" data-act="ship">可证空位发运</button>
+    </div>
+    <div class="row">
+      <div class="field"><label>卸货吊椅</label><input id="uChair" placeholder="A"></div>
+      <div class="field"><label>卸货货物</label><input id="uLoad" placeholder="box-1"></div>
+      <button class="danger" data-act="unload">上报实际卸货</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>预约登记 / 变更 / 撤销</h2>
+    <div class="row">
+      <div class="field"><label>站点</label><select id="oStation"></select></div>
+      <div class="field"><label>货物</label><input id="oLoad" placeholder="box-n"></div>
+      <div class="field"><label>座位</label><input id="oSlots" type="number" value="1"></div>
+      <div class="field"><label>时限拍</label><input id="oBy" type="number" placeholder="无"></div>
+      <button class="primary" data-act="order">登记预约</button>
+    </div>
+    <table>
+      <thead><tr><th>预约</th><th>货物</th><th>站</th><th>座</th><th>时限</th><th>状态</th><th></th></tr></thead>
+      <tbody id="orders"></tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>训练箱交接追踪（追到实际卸货）</h2>
+    <table>
+      <thead><tr><th>交接</th><th>货物</th><th>发货椅</th><th>证据</th><th>状态</th><th>发/到时刻</th></tr></thead>
+      <tbody id="handoffs"></tbody>
+    </table>
+  </section>
+
+  <section class="panel full">
+    <h2>校核日志（冲突保留、窗口占用、迟到判定）</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = sel => document.querySelector(sel);
+async function call(body) {
+  const res = await fetch('/api/action', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  toast(data.ok === false ? data.reason : '操作已受理', data.ok === false);
+  return data;
+}
+function toast(msg, isErr) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (isErr ? 'err' : 'ok');
+  el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+function stationOptions(stations) {
+  return Object.keys(stations).map(id => `<option>${id}</option>`).join('');
+}
+async function refresh() {
+  const res = await fetch('/api/state');
+  const { view, truth } = await res.json();
+  $('#clock').textContent = `时钟 ${view.now} · 代次 ${view.epoch} · 局部步 ${view.step} · 位移假设 ${JSON.stringify(view.rotations)}`;
+  if (!$('#station').options.length) {
+    const opts = stationOptions(view.stations);
+    $('#station').innerHTML = opts; $('#oStation').innerHTML = opts;
+  }
+  $('#stations').innerHTML = Object.entries(view.stations).map(([id, s]) => {
+    const cls = s.candidates.length > 1 ? 'multi' : 'single';
+    const t = truth[id];
+    return `<div class="station"><h3>${id}</h3>
+      <div class="chips">${s.candidates.map(c => `<span class="chip ${cls}">${c}</span>`).join('') || '<span class="chip">无候选</span>'}</div>
+      <div class="kv">保证空位 <b>${s.quota.guaranteedFree}</b> · 可证唯一 <b>${s.quota.provable}</b></div>
+      <div class="kv">窗口：${s.busy ? `占用至 ${s.busyUntil}` : '空闲'}</div>
+      <div class="kv">真值（教学）：${t.chair}，在运 ${t.loads.join('+') || '空'}</div>
+    </div>`;
+  }).join('');
+  $('#orders').innerHTML = view.orders.map(o => `<tr>
+    <td>${o.id}</td><td>${o.load}</td><td>${o.station}</td><td>${o.slots}</td>
+    <td>${o.by ?? '—'}</td><td><span class="status ${o.status}">${o.status}</span></td>
+    <td>${o.status === 'open' ? `<button data-cancel="${o.id}">撤销</button>` : ''}</td></tr>`).join('');
+  $('#handoffs').innerHTML = view.handoffs.map(h => `<tr>
+    <td>${h.id ?? ''}</td><td>${h.load}</td><td>${h.carrier ?? '?'}</td>
+    <td>${h.evidence} 条</td><td><span class="status ${h.status}">${h.status}${h.late ? '·迟到' : ''}</span></td>
+    <td>${h.shippedAt} → ${h.deliveredAt ?? '…'}</td></tr>`).join('');
+  $('#log').textContent = view.logTail.map(l => `[${l.at}] ${l.message}`).join('\n');
+  document.querySelectorAll('[data-cancel]').forEach(btn => btn.onclick = () =>
+    call({ type: 'cancel', args: { orderId: btn.dataset.cancel } }).then(refresh));
+}
+
+document.querySelectorAll('[data-act]').forEach(btn => {
+  btn.onclick = async () => {
+    const spec = btn.dataset.act;
+    let body;
+    if (spec.startsWith('{')) body = JSON.parse(spec);
+    else if (spec === 'scan') body = { type: 'scan', args: { station: $('#station').value } };
+    else if (spec === 'scan-occlude') body = { type: 'scan', args: { station: $('#station').value, occlude: true } };
+    else if (spec === 'home') body = { type: 'home', args: { station: $('#station').value } };
+    else if (spec === 'ship') body = { type: 'ship', args: {
+      station: $('#station').value, load: $('#load').value, slots: Number($('#slots').value),
+      orderId: $('#orderId').value } };
+    else if (spec === 'unload') body = { type: 'unload', args: { chair: $('#uChair').value, load: $('#uLoad').value } };
+    else if (spec === 'order') body = { type: 'order', args: {
+      station: $('#oStation').value, load: $('#oLoad').value, slots: Number($('#oSlots').value),
+      by: $('#oBy').value } };
+    await call(body);
+    refresh();
+  };
+});
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
